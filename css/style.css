@@ -103,3 +103,37 @@ input {
     border-radius: 4px;
     text-align: center;
 }
+
+.weather-day {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #eee;
+}
+
+.weather-day:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.status-message.loading {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.status-message.error {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+.status-message.success {
+    background-color: #d4edda;
+    color: #155724;
+    display: none; 
+}
+
+.weather-card h2 {
+    margin-bottom: 10px;
+    font-size: 18px;
+    color: #007bff;
+}
