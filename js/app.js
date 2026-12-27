@@ -112,9 +112,23 @@ function renderWeather(cityName, data) {
     card.className = 'weather-card';
     card.dataset.city = cityName;
     
+    const header = document.createElement('div');
+    header.className = 'weather-card-header';
+    
     const title = document.createElement('h2');
     title.textContent = cityName;
-    card.appendChild(title);
+    
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'delete-btn';
+    deleteBtn.textContent = '×';
+    deleteBtn.title = 'Удалить город';
+    deleteBtn.addEventListener('click', () => {
+        deleteCity(cityName);
+    });
+    
+    header.appendChild(title);
+    header.appendChild(deleteBtn);
+    card.appendChild(header);
     
     const daily = data.daily;
     
@@ -122,23 +136,67 @@ function renderWeather(cityName, data) {
         const dayDiv = document.createElement('div');
         dayDiv.className = 'weather-day';
         
-        const date = document.createElement('p');
+        const date = document.createElement('span');
+        date.className = 'date';
         date.textContent = formatDate(daily.time[i]);
         
-        const temp = document.createElement('p');
-        temp.textContent = `Макс: ${daily.temperature_2m_max[i]}°C, Мин: ${daily.temperature_2m_min[i]}°C`;
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = getWeatherIcon(daily.weathercode[i]);
         
-        const weather = document.createElement('p');
-        weather.textContent = getWeatherDescription(daily.weathercode[i]);
+        const temp = document.createElement('span');
+        temp.className = 'temp';
+        temp.textContent = `${daily.temperature_2m_min[i]}°C ... ${daily.temperature_2m_max[i]}°C`;
+        
+        const description = document.createElement('span');
+        description.className = 'description';
+        description.textContent = getWeatherDescription(daily.weathercode[i]);
         
         dayDiv.appendChild(date);
+        dayDiv.appendChild(icon);
         dayDiv.appendChild(temp);
-        dayDiv.appendChild(weather);
+        dayDiv.appendChild(description);
         
         card.appendChild(dayDiv);
     }
     
     weatherContainer.appendChild(card);
+}
+
+function deleteCity(cityName) {
+    const card = weatherContainer.querySelector(`[data-city="${cityName}"]`);
+    if (card) {
+        card.remove();
+    }
+    
+    if (state.currentLocation && state.currentLocation.name === cityName) {
+        state.currentLocation = null;
+        localStorage.removeItem('weatherCurrent');
+    }
+    
+    const cityIndex = state.cities.indexOf(cityName);
+    if (cityIndex > -1) {
+        state.cities.splice(cityIndex, 1);
+    }
+    
+    saveCitiesToStorage();
+    
+    delete state.weatherData[cityName];
+}
+
+function getWeatherIcon(code) {
+    if (code === 0) return '☀️';
+    if (code === 1 || code === 2) return '🌤️';
+    if (code === 3) return '☁️';
+    if (code === 45 || code === 48) return '🌫️';
+    if (code >= 51 && code <= 55) return '🌦️';
+    if (code >= 61 && code <= 65) return '🌧️';
+    if (code >= 71 && code <= 75) return '🌨️';
+    if (code === 77) return '🌨️';
+    if (code >= 80 && code <= 82) return '🌧️';
+    if (code >= 85 && code <= 86) return '🌨️';
+    if (code >= 95) return '⛈️';
+    return '🌡️';
 }
 
 function formatDate(dateString) {
