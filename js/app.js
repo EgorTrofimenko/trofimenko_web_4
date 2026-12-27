@@ -181,3 +181,143 @@ function showStatus(message, type) {
 document.addEventListener('DOMContentLoaded', () => {
     requestGeolocation();
 });
+
+const cityInput = document.getElementById('city-input');
+const citySuggestions = document.getElementById('city-suggestions');
+const addCityBtn = document.getElementById('add-city-btn');
+const updateBtn = document.getElementById('update-btn');
+const cityError = document.getElementById('city-error');
+
+function loadSavedCities() {
+    const saved = localStorage.getItem('weatherCities');
+    if (saved) {
+        state.cities = JSON.parse(saved);
+        state.cities.forEach(cityName => {
+            fetchCoordinatesAndWeather(cityName);
+        });
+    }
+}
+
+async function fetchCoordinatesAndWeather(cityName) {
+    showStatus(`Поиск координат для ${cityName}...`, 'loading');
+    try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=ru&format=json`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (!data.results || data.results.length === 0) {
+            throw new Error('Город не найден');
+        }
+
+        const location = {
+            name: data.results[0].name,
+            lat: data.results[0].latitude,
+            lon: data.results[0].longitude
+        };
+
+        await fetchWeather(location);
+        saveCitiesToStorage();
+    } catch (error) {
+        showStatus(`Ошибка: ${error.message}. Проверьте название города.`, 'error');
+    }
+}
+
+cityInput.addEventListener('input', (e) => {
+    const value = e.target.value.trim().toLowerCase();
+    cityError.textContent = '';
+    citySuggestions.innerHTML = '';
+
+    if (value.length < 2) {
+        citySuggestions.style.display = 'none';
+        return;
+    }
+
+    const matches = CITIES_LIST.filter(city => 
+        city.toLowerCase().startsWith(value)
+    );
+
+    if (matches.length > 0) {
+        citySuggestions.style.display = 'block';
+        matches.forEach(match => {
+            const li = document.createElement('li');
+            li.textContent = match;
+            li.addEventListener('click', () => {
+                cityInput.value = match;
+                citySuggestions.style.display = 'none';
+                cityError.textContent = '';
+            });
+            citySuggestions.appendChild(li);
+        });
+    } else {
+        citySuggestions.style.display = 'none';
+    }
+});
+
+document.addEventListener('click', (e) => {
+    if (!cityInput.contains(e.target) && !citySuggestions.contains(e.target)) {
+        citySuggestions.style.display = 'none';
+    }
+});
+
+addCityBtn.addEventListener('click', () => {
+    const cityName = cityInput.value.trim();
+    
+    if (!cityName) {
+        cityError.textContent = 'Введите название города';
+        return;
+    }
+
+    if (!CITIES_LIST.includes(cityName)) {
+        cityError.textContent = 'Города нет в списке поддерживаемых. Выберите из подсказок.';
+        return;
+    }
+
+    if (state.cities.includes(cityName) || (state.currentLocation && state.currentLocation.name === cityName)) {
+        cityError.textContent = 'Этот город уже добавлен';
+        return;
+    }
+
+    state.cities.push(cityName);
+    cityInput.value = '';
+    citySuggestions.style.display = 'none';
+    
+    fetchCoordinatesAndWeather(cityName);
+});
+
+updateBtn.addEventListener('click', () => {
+    showStatus('Обновление данных...', 'loading');
+    
+    weatherContainer.innerHTML = ''; 
+    
+    if (state.currentLocation) {
+        fetchWeather(state.currentLocation);
+    }
+    
+    state.cities.forEach(cityName => {
+        fetchCoordinatesAndWeather(cityName);
+    });
+});
+
+function saveCitiesToStorage() {
+    localStorage.setItem('weatherCities', JSON.stringify(state.cities));
+    if (state.currentLocation) {
+        localStorage.setItem('weatherCurrent', JSON.stringify(state.currentLocation));
+    }
+}
+
+function onGeolocationError(error) {
+    let message = 'Геолокация недоступна. Пожалуйста, введите город вручную в форму выше.';
+    showStatus(message, 'error');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadSavedCities();
+    
+    const savedCurrent = localStorage.getItem('weatherCurrent');
+    if (!savedCurrent) {
+        requestGeolocation();
+    } else {
+        state.currentLocation = JSON.parse(savedCurrent);
+        fetchWeather(state.currentLocation);
+    }
+});
